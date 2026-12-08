@@ -1,0 +1,7 @@
+# The parent site tells the CDN to keep every file for a week. Pages here must be checked on each visit, or a new upload stays invisible.
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-cache"
+  <If "%{REQUEST_URI} =~ m#/assets/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+</IfModule>

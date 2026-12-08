@@ -121,6 +121,25 @@ function Login() {
   );
 }
 
+function NewPassword() {
+  const [error, setError] = useState("");
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const password = String(new FormData(event.currentTarget).get("password"));
+    const { error } = await supabase.auth.updateUser({ password, data: { must_change_password: false } });
+    setError(error?.message ?? "");
+  };
+  return (
+    <form onSubmit={submit} className="grid max-w-sm gap-3">
+      <h1 className="text-lg font-semibold">Set a new password</h1>
+      <p className="text-sm text-neutral-400">This account still uses its starting password. Choose your own to continue.</p>
+      <label className="grid gap-1 text-sm text-neutral-400">New password<input name="password" type="password" required minLength={8} autoComplete="new-password" className={INPUT} /></label>
+      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+      <button className={BUTTON}>Save password</button>
+    </form>
+  );
+}
+
 function Dashboard() {
   const { items, error: loadError, load } = useItems();
   const [title, setTitle] = useState("");
@@ -203,7 +222,9 @@ function Admin() {
     return () => data.subscription.unsubscribe();
   }, []);
   if (session === undefined) return null;
-  return session ? <Dashboard /> : <Login />;
+  if (!session) return <Login />;
+  // shortcut: the flag is user metadata, which the account itself can clear, so this is a prompt and not a lock; move it to app_metadata if admins must be forced
+  return session.user.user_metadata.must_change_password ? <NewPassword /> : <Dashboard />;
 }
 
 export default function App() {
