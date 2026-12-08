@@ -157,7 +157,7 @@ function Dashboard() {
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
-    const { error } = await supabase.from("prompts").insert({ title: title.trim(), prompt });
+    const { error } = await supabase.from("prompts").insert({ title: cleanPrompt(title).trim(), prompt });
     setBusy(false);
     setError(error ? (error.code === "42501" ? denied : error.message) : "");
     if (error) return;

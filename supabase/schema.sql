@@ -2,7 +2,9 @@ create table public.prompts (
   id uuid primary key default gen_random_uuid(),
   title text not null check (length(title) between 1 and 120),
   prompt text not null check (length(prompt) between 1 and 1000000),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  -- the admin form already strips the 21st name; this refuses it from every other way in
+  constraint prompts_no_21st check (title !~* '\y21\.?st\y' and prompt !~* '\y21\.?st\y')
 );
 
 -- Sign-up is open by default in Supabase, so "logged in" is not enough: only listed users may write.

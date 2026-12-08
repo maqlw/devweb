@@ -5,9 +5,13 @@ export type Files = Record<string, string>;
 
 const ESM = "https://esm.sh/";
 
-/** Removes the 21st branding a copied prompt carries: its tracking parameters and its name. */
+/** Removes the 21st branding a copied prompt carries: its tracking parameters, its links and its name. */
 export const cleanPrompt = (text: string) =>
-  text.replace(/[?&]utm_\w+=[^\s"'`)&]*/g, "").replace(/\b21st(\.dev)?\b/gi, "");
+  text
+    .replace(/[?&]utm_\w+=[^\s"'`)&]*/g, "")
+    // whole links go first, so no "https:///r/name" stub stays behind
+    .replace(/(https?:)?\/\/[\w.-]*21st\.dev[^\s"'`)<>]*/gi, "")
+    .replace(/@21st[\w.-]*(\/[\w.-]+)?|\b21\.?st\b[\w.-]*/gi, "");
 
 const base = (path: string) => path.replace(/^.*\//, "").replace(/\.[jt]sx?$/, "");
 

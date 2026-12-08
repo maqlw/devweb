@@ -31,6 +31,16 @@ test("cleanPrompt removes the 21st tracking and name", () => {
   assert.ok(!/21st|utm_/.test(out));
 });
 
+test("cleanPrompt removes 21st links, package names and spellings without leaving stubs", () => {
+  const out = cleanPrompt(
+    'npx shadcn@latest add https://21st.dev/r/someone/card\n<img src="https://cdn.21st.dev/a/b.png" alt="x" />\nuse @21st-dev/magic or 21st-dev, seen on 21.st and 21ST.',
+  );
+  assert.equal(out, 'npx shadcn@latest add \n<img src="" alt="x" />\nuse  or , seen on  and ');
+  assert.equal(cleanPrompt("Card from 21st.dev"), "Card from ");
+  // ordinary numbers and words stay
+  assert.equal(cleanPrompt("x21st 121st 21 students first"), "x21st 121st 21 students first");
+});
+
 test("parsePrompt splits the files of every code block", () => {
   const files = parsePrompt(PROMPT);
   assert.deepEqual(Object.keys(files), ["my-card", "demo", "button"]);
