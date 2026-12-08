@@ -1,0 +1,21 @@
+create table public.prompts (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (length(title) between 1 and 120),
+  prompt text not null check (length(prompt) between 1 and 1000000),
+  created_at timestamptz not null default now()
+);
+
+-- Sign-up is open by default in Supabase, so "logged in" is not enough: only listed users may write.
+create table public.admins (user_id uuid primary key references auth.users on delete cascade);
+
+alter table public.prompts enable row level security;
+alter table public.admins enable row level security;
+
+create policy "anyone reads prompts" on public.prompts for select using (true);
+
+create policy "admins write prompts" on public.prompts for all to authenticated
+  using ((select auth.uid()) in (select user_id from public.admins))
+  with check ((select auth.uid()) in (select user_id from public.admins));
+
+create policy "users see their own admin row" on public.admins for select to authenticated
+  using (user_id = (select auth.uid()));

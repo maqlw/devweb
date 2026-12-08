@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildPreview, cleanPrompt, guessTitle, parsePrompt } from "./prompt.ts";
+
+const PROMPT = `Copy-paste this component:
+\`\`\`tsx
+my-card.tsx
+// https://example.com/a?utm_source=21st&utm_medium=code
+import { motion } from "motion/react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+export default function MyCard({ n }: { n: number }) { return <motion.div className={cn("p-2")}><Button />{n}</motion.div>; }
+
+
+demo.tsx
+import MyCard from "@/components/ui/my-card";
+export default function Demo() { return <MyCard n={1} />; }
+
+\`\`\`
+\`\`\`tsx
+shadcn/button
+export const Button = () => <button />;
+\`\`\`
+\`\`\`bash
+npm i motion
+\`\`\``;
+
+test("cleanPrompt removes the 21st tracking and name", () => {
+  const out = cleanPrompt(PROMPT + "\nfrom 21st.dev");
+  assert.ok(out.includes("// https://example.com/a\n"));
+  assert.ok(!/21st|utm_/.test(out));
+});
+
+test("parsePrompt splits the files of every code block", () => {
+  const files = parsePrompt(PROMPT);
+  assert.deepEqual(Object.keys(files), ["my-card", "demo", "button"]);
+  assert.ok(files.demo.startsWith("import MyCard"));
+  assert.equal(guessTitle(files), "My Card");
+});
+
+test("buildPreview maps local files and npm packages", () => {
+  const html = buildPreview(parsePrompt(PROMPT));
+  const { imports } = JSON.parse(html.match(/<script type="importmap">(.*)<\/script>/)![1]);
+  assert.equal(imports["motion/react"], "https://esm.sh/motion/react?external=react,react-dom");
+  assert.equal(imports.clsx, "https://esm.sh/clsx?external=react,react-dom");
+  for (const local of ["@/components/ui/my-card", "@/components/ui/button", "@/lib/utils", "preview-entry"]) {
+    assert.ok(imports[local].startsWith("data:text/javascript"), local);
+  }
+  assert.ok(!decodeURIComponent(imports["@/components/ui/my-card"]).includes(": number"));
+});
+
+test("buildPreview reports broken code and empty prompts in the page", () => {
+  assert.match(buildPreview({ demo: "const = ;" }), /onerror\("SyntaxError/);
+  assert.match(buildPreview({}), /No ```tsx code block/);
+});

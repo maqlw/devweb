@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+body {
+  background: #111112;
+  color: #e7e7e7;
+}
+
+/* Card thumbnail: a 1280x800 live preview scaled to the card width.
+   tan(atan2(a, b)) is the way to divide two lengths into a plain number. */
+.thumb {
+  width: 1280px;
+  height: 800px;
+  transform-origin: 0 0;
+  scale: tan(atan2(100cqw, 1280px));
+  pointer-events: none;
+}
