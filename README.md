@@ -16,8 +16,8 @@ On the way in, the admin form removes the 21st name and its `utm_` tracking para
 
 1. Run `supabase/schema.sql` in a Supabase project.
 2. Create your user in Supabase (Authentication → Users → Add user), then make it an admin:
-   `insert into public.admins select id from auth.users where email = 'you@example.com';`
-3. Put the project URL and publishable key in `.env` (see `.env.example`).
+   `insert into public.prompt_admins select id from auth.users where email = 'you@example.com';`
+3. `.env` holds the project URL and publishable key. Both are public values the browser receives anyway; change them there to point at another project.
 
 ```bash
 npm install

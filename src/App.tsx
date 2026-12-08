@@ -134,7 +134,7 @@ function Dashboard() {
     setPrompt(clean);
     if (!title) setTitle(guessTitle(parsePrompt(clean)));
   };
-  const denied = "Not saved. This account is not in the admins table.";
+  const denied = "Not saved. This account is not in the prompt_admins table.";
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);

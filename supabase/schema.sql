@@ -6,16 +6,16 @@ create table public.prompts (
 );
 
 -- Sign-up is open by default in Supabase, so "logged in" is not enough: only listed users may write.
-create table public.admins (user_id uuid primary key references auth.users on delete cascade);
+create table public.prompt_admins (user_id uuid primary key references auth.users on delete cascade);
 
 alter table public.prompts enable row level security;
-alter table public.admins enable row level security;
+alter table public.prompt_admins enable row level security;
 
 create policy "anyone reads prompts" on public.prompts for select using (true);
 
 create policy "admins write prompts" on public.prompts for all to authenticated
-  using ((select auth.uid()) in (select user_id from public.admins))
-  with check ((select auth.uid()) in (select user_id from public.admins));
+  using ((select auth.uid()) in (select user_id from public.prompt_admins))
+  with check ((select auth.uid()) in (select user_id from public.prompt_admins));
 
-create policy "users see their own admin row" on public.admins for select to authenticated
+create policy "users see their own admin row" on public.prompt_admins for select to authenticated
   using (user_id = (select auth.uid()));
