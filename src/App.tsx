@@ -146,12 +146,14 @@ function Dashboard() {
   const [prompt, setPrompt] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const guessed = useRef("");
 
   // every way in (paste, typing, file) goes through cleanPrompt, so what is stored never carries the 21st name
   const take = (text: string) => {
     const clean = cleanPrompt(text);
     setPrompt(clean);
-    if (!title) setTitle(guessTitle(parsePrompt(clean)));
+    // a typed title stays; one filled in from an earlier paste follows the new prompt
+    if (!title || title === guessed.current) setTitle((guessed.current = guessTitle(parsePrompt(clean))));
   };
   const denied = "Not saved. This account is not in the prompt_admins table.";
   const save = async (event: FormEvent) => {
