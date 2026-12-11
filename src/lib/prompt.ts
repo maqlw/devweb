@@ -1,4 +1,8 @@
-import { transform } from "sucrase";
+// All three come from sucrase's one CommonJS build: mixing it with the package's default build would ship the compiler twice.
+// shortcut: the tokenizer is not public sucrase API, the lockfile pins it; recheck these paths when sucrase is upgraded
+import { transform } from "sucrase/dist/index.js";
+import { parse } from "sucrase/dist/parser/index.js";
+import { TokenType as tt } from "sucrase/dist/parser/tokenizer/types.js";
 
 /** File name without folder or extension -> source. */
 export type Files = Record<string, string>;
@@ -26,6 +30,24 @@ export function parsePrompt(text: string): Files {
     }
   }
   return files;
+}
+
+/**
+ * Some sites copy a prompt with the "\n" inside a string or regex turned into a real line break,
+ * which is not valid JavaScript. This puts the escape back. A JSX attribute may span lines, so those stay.
+ */
+export function mendLineBreaks(code: string) {
+  const { tokens } = parse(code, true, true, false);
+  let out = "";
+  let at = 0;
+  tokens.forEach((token, i) => {
+    if (token.type !== tt.string && token.type !== tt.regexp) return;
+    const text = code.slice(token.start, token.end);
+    if (!text.includes("\n") || (tokens[i - 1]?.type === tt.eq && tokens[i - 2]?.type === tt.jsxName)) return;
+    out += code.slice(at, token.start) + text.replace(/\r?\n/g, "\\n");
+    at = token.end;
+  });
+  return out + code.slice(at);
 }
 
 export const guessTitle = (files: Files) =>
@@ -71,7 +93,7 @@ export function buildPreview(files: Files): string {
   try {
     const js: Files = {};
     for (const name in files) {
-      js[name] = transform(files[name], { transforms: ["typescript", "jsx"], jsxRuntime: "automatic", production: true }).code;
+      js[name] = transform(mendLineBreaks(files[name]), { transforms: ["typescript", "jsx"], jsxRuntime: "automatic", production: true }).code;
     }
     const imports: Record<string, string> = {
       // every package shares this one React: ?external leaves their "react" import to this map

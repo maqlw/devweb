@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildPreview, cleanPrompt, guessTitle, parsePrompt } from "./prompt.ts";
+import { buildPreview, cleanPrompt, guessTitle, mendLineBreaks, parsePrompt } from "./prompt.ts";
 
 const PROMPT = `Copy-paste this component:
 \`\`\`tsx
@@ -62,4 +62,11 @@ test("buildPreview maps local files and npm packages", () => {
 test("buildPreview reports broken code and empty prompts in the page", () => {
   assert.match(buildPreview({ demo: "const = ;" }), /onerror\("SyntaxError/);
   assert.match(buildPreview({}), /No ```tsx code block/);
+});
+
+test("mendLineBreaks restores the escape in strings and regexes only", () => {
+  const broken = 'const a = "one,\ntwo";\nconst r = /[",\n]/;\nconst j = <p title="a\nb">Don\'t\nworry {`t\n`}</p>;\n';
+  assert.equal(mendLineBreaks(broken), 'const a = "one,\\ntwo";\nconst r = /[",\\n]/;\nconst j = <p title="a\nb">Don\'t\nworry {`t\n`}</p>;\n');
+  const fine = 'const a = "x\\ny";\n';
+  assert.equal(mendLineBreaks(fine), fine);
 });
