@@ -30,21 +30,24 @@ function useItems() {
   return { items, error, load };
 }
 
-/** The prompt's component, running. No allow-same-origin: uploaded code cannot reach this site's session or storage. */
-function Preview({ prompt, className }: { prompt: string; className: string }) {
-  const html = useMemo(() => buildPreview(parsePrompt(prompt)), [prompt]);
+/**
+ * The prompt's result, running: its React component, or the stored page for a prompt that describes a whole page.
+ * No allow-same-origin: uploaded code cannot reach this site's session or storage.
+ */
+function Preview({ prompt, page, className }: { prompt: string; page?: string | null; className: string }) {
+  const html = useMemo(() => page || buildPreview(parsePrompt(prompt)), [prompt, page]);
   return <iframe title="Preview" sandbox="allow-scripts" srcDoc={html} className={className} />;
 }
 
 function Card({ id, title }: Item) {
   const ref = useRef<HTMLAnchorElement>(null);
-  const [prompt, setPrompt] = useState("");
+  const [row, setRow] = useState<{ prompt: string; preview_html: string | null }>();
   // shortcut: every card on screen runs its component live, store a screenshot per prompt once a page shows more than about a dozen
   useEffect(() => {
     const seen = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       seen.disconnect();
-      supabase.from("prompts").select("prompt").eq("id", id).single().then(({ data }) => setPrompt(data?.prompt ?? ""));
+      supabase.from("prompts").select("prompt,preview_html").eq("id", id).single().then(({ data }) => setRow(data ?? undefined));
     }, { rootMargin: "200px" });
     seen.observe(ref.current!);
     return () => seen.disconnect();
@@ -52,7 +55,7 @@ function Card({ id, title }: Item) {
   return (
     <a ref={ref} href={`#/p/${id}`} className="group block">
       <div className="@container aspect-[16/10] overflow-hidden rounded-xl bg-white/5 ring-1 ring-white/10 transition group-hover:ring-white/30">
-        {prompt && <Preview prompt={prompt} className="thumb" />}
+        {row && <Preview prompt={row.prompt} page={row.preview_html} className="thumb" />}
       </div>
       <p className="mt-2.5 truncate text-sm text-neutral-300 group-hover:text-white">{title}</p>
     </a>
@@ -76,10 +79,10 @@ function Gallery({ query }: { query: string }) {
 }
 
 function Detail({ id }: { id: string }) {
-  const [row, setRow] = useState<(Item & { prompt: string }) | null>();
+  const [row, setRow] = useState<(Item & { prompt: string; preview_html: string | null }) | null>();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
-    supabase.from("prompts").select("id,title,prompt").eq("id", id).maybeSingle().then(({ data }) => setRow(data));
+    supabase.from("prompts").select("id,title,prompt,preview_html").eq("id", id).maybeSingle().then(({ data }) => setRow(data));
   }, [id]);
   if (!row) return <p className="text-sm text-neutral-500">{row === null ? "This prompt does not exist." : "Loading…"}</p>;
   const copy = async () => {
@@ -93,7 +96,7 @@ function Detail({ id }: { id: string }) {
         <h1 className="text-lg font-semibold">{row.title}</h1>
         <button type="button" onClick={copy} className={BUTTON}>{copied ? "Copied" : "Copy prompt"}</button>
       </div>
-      <Preview prompt={row.prompt} className="mt-5 h-[75vh] w-full rounded-xl bg-white ring-1 ring-white/10" />
+      <Preview prompt={row.prompt} page={row.preview_html} className="mt-5 h-[75vh] w-full rounded-xl bg-white ring-1 ring-white/10" />
       <details className="mt-5 rounded-xl bg-white/5 ring-1 ring-white/10">
         <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Prompt</summary>
         <pre className="max-h-[60vh] overflow-auto border-t border-white/10 p-4 text-xs text-neutral-300">{row.prompt}</pre>
@@ -146,6 +149,7 @@ function Dashboard() {
   const [prompt, setPrompt] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState("");
   const guessed = useRef("");
 
   // every way in (paste, typing, file) goes through cleanPrompt, so what is stored never carries the 21st name
@@ -159,12 +163,13 @@ function Dashboard() {
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
-    const { error } = await supabase.from("prompts").insert({ title: cleanPrompt(title).trim(), prompt });
+    const { error } = await supabase.from("prompts").insert({ title: cleanPrompt(title).trim(), prompt, preview_html: page || null });
     setBusy(false);
     setError(error ? (error.code === "42501" ? denied : error.message) : "");
     if (error) return;
     setTitle("");
     setPrompt("");
+    setPage("");
     load();
   };
   const remove = async (item: Item) => {
@@ -191,6 +196,10 @@ function Dashboard() {
             Or pick a text file
             <input type="file" accept=".txt,.md,text/*" onChange={async (e) => { const file = e.target.files?.[0]; if (file) take(await file.text()); }} className="text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white" />
           </label>
+          <label className="grid gap-1 text-sm text-neutral-400">
+            Preview page, only for a prompt with no React code in it (one .html file)
+            <input key={items?.length} type="file" accept=".html,.htm,text/html" onChange={async (e) => setPage(cleanPrompt((await e.target.files?.[0]?.text()) ?? ""))} className="text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white" />
+          </label>
           <label className="grid gap-1 text-sm text-neutral-400">Title<input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={120} className={INPUT} /></label>
           {(error || loadError) && <p role="alert" className="text-sm text-red-400">{error || loadError}</p>}
           <button disabled={busy} className={`${BUTTON} justify-self-start`}>{busy ? "Saving…" : "Publish"}</button>
@@ -198,7 +207,7 @@ function Dashboard() {
         <div>
           <p className="text-sm text-neutral-400">Preview</p>
           <div className="mt-1 h-[520px] overflow-hidden rounded-xl bg-white/5 ring-1 ring-white/10">
-            {prompt && <Preview prompt={prompt} className="h-full w-full bg-white" />}
+            {prompt && <Preview prompt={prompt} page={page} className="h-full w-full bg-white" />}
           </div>
         </div>
       </form>

@@ -10,6 +10,8 @@ A gallery of UI prompts. Every prompt is shown as a live preview of the componen
 
 `src/lib/prompt.ts` reads the code blocks of the prompt (the component file, `demo.tsx`, and any dependency blocks), compiles the TypeScript in the browser, and builds one HTML document for a sandboxed iframe. npm packages load from esm.sh and Tailwind compiles in the page, so nothing is built on a server. The demo component is what renders.
 
+A prompt that describes a whole page and carries no React code has nothing to compile. For those, the admin form takes one `.html` file, stored in `preview_html`, and the iframe shows that page instead.
+
 On the way in, the admin form removes the 21st name and its `utm_` tracking parameters from the prompt.
 
 ## Setup
